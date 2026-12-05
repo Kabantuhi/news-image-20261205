@@ -10,6 +10,7 @@ import os
 import shutil
 import struct
 import sys
+import zlib
 
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 VALID_COLOR_TYPES = {0, 2, 3, 4, 6}
@@ -36,6 +37,10 @@ def main():
     if len(data) < 33 or data[12:16] != b"IHDR":
         fail("missing IHDR chunk")
     width, height, bit_depth, color_type = struct.unpack(">IIBB", data[16:26])
+    ihdr_crc_stored = struct.unpack(">I", data[29:33])[0]
+    ihdr_crc_actual = zlib.crc32(b"IHDR" + data[16:29]) & 0xFFFFFFFF
+    if ihdr_crc_stored != ihdr_crc_actual:
+        fail("entry.png IHDR chunk CRC mismatch (corrupt header)")
     if (width, height) != (1024, 1024):
         fail("entry.png must be 1024x1024, got %dx%d" % (width, height))
     if bit_depth != 8:
